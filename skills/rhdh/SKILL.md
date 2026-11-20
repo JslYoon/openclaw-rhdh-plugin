@@ -71,6 +71,9 @@ marketing copy.
    set to the service name, and one Markdown file per section under `docs/`.
    Include a `docs/index.md` landing page that lists the sections — MkDocs
    builds no site root without it, and the TechDocs viewer 404s.
+   In `mkdocs.yml`, write `nav` paths relative to the `docs/` directory:
+   `architecture.md`, not `docs/architecture.md`. A `docs/` prefix makes
+   MkDocs look for `docs/docs/architecture.md`; the section pages then 404.
 4. Run `mkdocs build --strict` when MkDocs is available. Fix warnings that
    report broken links or missing files. When MkDocs is not available, state
    in the pull request that the build was not validated.
