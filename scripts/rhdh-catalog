@@ -59,8 +59,13 @@ case $cmd in
       [ -n "${!v}" ] || { echo "$cmd requires --$v" >&2; exit 2; }
     done
     path="/api/catalog/entities/by-name/$kind/$namespace/$name"
-    [ "$cmd" = relations ] && path="$path/relations"
-    req GET "$path" | jq .
+    if [ "$cmd" = relations ]; then
+      # Current Backstage has no per-entity /relations subpath; the entity
+      # document itself carries the relations array.
+      req GET "$path" | jq .relations
+    else
+      req GET "$path" | jq .
+    fi
     ;;
   query)
     filters=(); fields=; limit=
