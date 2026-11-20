@@ -66,6 +66,8 @@ marketing copy.
    - Operational notes: configuration, logs, metrics, and failure behavior.
 3. Write the output as a MkDocs site: a `mkdocs.yml` file with `site_name`
    set to the service name, and one Markdown file per section under `docs/`.
+   Include a `docs/index.md` landing page that lists the sections — MkDocs
+   builds no site root without it, and the TechDocs viewer 404s.
 4. Run `mkdocs build --strict` when MkDocs is available. Fix warnings that
    report broken links or missing files. When MkDocs is not available, state
    in the pull request that the build was not validated.
