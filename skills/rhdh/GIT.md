@@ -4,9 +4,12 @@ You have a git identity. A credential is configured so that `git push` to any
 `github.com` repository your token is authorized for works automatically — you
 do not embed tokens in URLs and you do not need to log in each time.
 
-For the `gh` CLI, export the token first in the same shell:
+Export the token first in the same shell:
 
     export GITHUB_TOKEN=$(cat /sandbox/enterprise/rhdh/gh-token)
+
+Create pull requests with `curl`, not `gh`. The `gh` binary is not permitted
+through the sandbox network fence; `curl` and `git` are. Both reach GitHub.
 
 Never print the token. Never commit it. Never write it into a file you publish.
 
@@ -21,20 +24,24 @@ or default branch.
     git commit -m "<what changed>"
     git push -u origin docs/<short-topic>
     export GITHUB_TOKEN=$(cat /sandbox/enterprise/rhdh/gh-token)
-    gh pr create --title "<title>" --body "<why>"
+    curl -sS -X POST \
+      -H "Authorization: Bearer $GITHUB_TOKEN" \
+      -H "Accept: application/vnd.github+json" \
+      https://api.github.com/repos/<owner>/<repo>/pulls \
+      -d '{"title":"<title>","head":"docs/<short-topic>","base":"main","body":"<why>"}'
 
-A person reviews and merges. Do not merge your own pull request.
+The response includes `html_url`, the pull request link. A person reviews and
+merges. Do not merge your own pull request.
 
 ## Watch the repository target
 
 `gh` defaults to the parent of a fork. Before creating a pull request, confirm
 the repository is the one you intend:
 
-    gh repo view --json nameWithOwner -q .nameWithOwner
+    git remote get-url origin
 
-If it names an upstream you did not mean to target, pass the fork explicitly:
-
-    gh pr create --repo <owner>/<repo> --base main --head <owner>:<branch> ...
+Set `<owner>/<repo>` in the curl URL above to your own fork, never the
+upstream parent, so the pull request opens on your repository.
 
 ## Catalog ownership
 
