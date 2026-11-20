@@ -12,7 +12,14 @@
 set -euo pipefail
 
 : "${RHDH_BASE_URL:?Set RHDH_BASE_URL to the portal base URL}"
-: "${RHDH_TOKEN:?Set RHDH_TOKEN to the RHDH backend token}"
+# Token resolution: RHDH_TOKEN env, or a token file in the agent workspace
+# (sandboxed agents receive credentials as workspace files, not env).
+if [ -z "${RHDH_TOKEN:-}" ]; then
+  for f in "$HOME/.config/rhdh/token" "$HOME/.rhdh-token"; do
+    if [ -s "$f" ]; then RHDH_TOKEN=$(tr -d '[:space:]' < "$f"); break; fi
+  done
+fi
+: "${RHDH_TOKEN:?Set RHDH_TOKEN or place the token in ~/.config/rhdh/token}"
 
 req() {
   local method=$1 path=$2
