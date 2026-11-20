@@ -46,8 +46,8 @@ dependency or upgrade analysis, collect these items for each affected entity:
 rhdh-catalog relations --kind Component --namespace default --name payments-api
 ```
 
-State the result as a list: this change affects these entities, owned by
-these teams, and requires their re-test or review.
+The command returns the entity's `relations` array. Each entry has a `type`
+and a `targetRef` like `component:default/charging-api`.
 
 ## Publish TechDocs
 
