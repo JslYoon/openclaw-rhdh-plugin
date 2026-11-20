@@ -1,0 +1,10 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "openclaw-rhdh-plugin",
+  "version": "0.1.0",
+  "description": "OpenClaw plugin for Red Hat Developer Hub and Backstage: read the software catalog, analyze relations for blast radius, and publish TechDocs through pull requests.",
+  "author": { "name": "Lucas Yoon" },
+  "license": "Apache-2.0",
+  "keywords": ["rhdh", "backstage", "techdocs", "catalog", "developer-hub"],
+  "skills": ["./skills/rhdh"]
+}

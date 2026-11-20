@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# Query a Backstage / Red Hat Developer Hub software catalog.
+#
+# Environment:
+#   RHDH_BASE_URL  Base URL of the portal, e.g. https://rhdh.example.com
+#   RHDH_TOKEN     Backend service token. Sent as a Bearer token. Never printed.
+#
+# Usage:
+#   rhdh-catalog get        --kind Component --namespace default --name payments-api
+#   rhdh-catalog query      --filter kind=Component --filter spec.type=service [--fields a,b] [--limit N]
+#   rhdh-catalog relations  --kind Component --namespace default --name payments-api
+set -euo pipefail
+
+: "${RHDH_BASE_URL:?Set RHDH_BASE_URL to the portal base URL}"
+: "${RHDH_TOKEN:?Set RHDH_TOKEN to the RHDH backend token}"
+
+req() {
+  local method=$1 path=$2
+  shift 2
+  local response code body
+  body=$(mktemp)
+  code=$(curl -sS -o "$body" -w '%{http_code}' -X "$method" \
+    -H "Authorization: Bearer ${RHDH_TOKEN}" \
+    -H 'Accept: application/json' \
+    --max-time 30 "$@" "${RHDH_BASE_URL}${path}") || {
+    rm -f "$body"; echo "request failed" >&2; exit 1; }
+  if [ "$code" = 401 ] || [ "$code" = 403 ]; then
+    rm -f "$body"
+    echo "catalog refused the token (HTTP $code). Report this; do not retry with the same token." >&2
+    exit 1
+  fi
+  if [ "$code" != 200 ]; then
+    head -c 400 "$body" >&2; rm -f "$body"
+    echo "catalog returned HTTP $code" >&2; exit 1
+  fi
+  cat "$body"; rm -f "$body"
+}
+
+cmd=${1:-}; shift || true
+case $cmd in
+  get|relations)
+    kind=; namespace=; name=
+    while [ $# -gt 0 ]; do
+      case $1 in
+        --kind) kind=$2; shift 2 ;;
+        --namespace) namespace=$2; shift 2 ;;
+        --name) name=$2; shift 2 ;;
+        *) echo "unknown option: $1" >&2; exit 2 ;;
+      esac
+    done
+    for v in kind namespace name; do
+      [ -n "${!v}" ] || { echo "$cmd requires --$v" >&2; exit 2; }
+    done
+    path="/api/catalog/entities/by-name/$kind/$namespace/$name"
+    [ "$cmd" = relations ] && path="$path/relations"
+    req GET "$path" | jq .
+    ;;
+  query)
+    filters=(); fields=; limit=
+    while [ $# -gt 0 ]; do
+      case $1 in
+        --filter) filters+=("--data-urlencode" "filter=$2"); shift 2 ;;
+        --fields) fields=$2; shift 2 ;;
+        --limit) limit=$2; shift 2 ;;
+        *) echo "unknown option: $1" >&2; exit 2 ;;
+      esac
+    done
+    args=("${filters[@]}")
+    [ -n "$fields" ] && args+=(--data-urlencode "fields=$fields")
+    [ -n "$limit" ] && args+=(--data-urlencode "limit=$limit")
+    # --get turns the data-urlencode set into a query string on a GET.
+    req GET /api/catalog/entities/by-query --get "${args[@]}" | jq .
+    ;;
+  *)
+    echo "usage: rhdh-catalog get|query|relations ..." >&2
+    exit 2 ;;
+esac

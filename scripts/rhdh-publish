@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# Publish generated documentation as a pull request against a docs repository.
+#
+# The working directory must already contain the generated content:
+#   mkdocs.yml and the docs/ tree (see the rhdh skill for the structure).
+#
+# Environment:
+#   GITHUB_TOKEN  Token with repo read and pull-request write access
+#
+# Usage:
+#   rhdh-publish --repo OWNER/NAME --branch docs/regen-manual --title "docs: regenerate maintainer manual"
+set -euo pipefail
+
+: "${GITHUB_TOKEN:?Set GITHUB_TOKEN for the docs repository}"
+
+repo=; branch=; title=; base=
+while [ $# -gt 0 ]; do
+  case $1 in
+    --repo) repo=$2; shift 2 ;;
+    --branch) branch=$2; shift 2 ;;
+    --title) title=$2; shift 2 ;;
+    --base) base=$2; shift 2 ;;
+    *) echo "unknown option: $1" >&2; exit 2 ;;
+  esac
+done
+for v in repo branch title; do
+  [ -n "${!v}" ] || { echo "missing --$v" >&2; exit 2; }
+done
+
+GH="https://api.github.com/repos/$repo"
+
+api() {
+  local method=$1 path=$2
+  shift 2
+  local body code out
+  body=$(mktemp); out=$(mktemp)
+  code=$(curl -sS -o "$out" -w '%{http_code}' -X "$method" \
+    -H "Authorization: Bearer ${GITHUB_TOKEN}" \
+    -H 'Accept: application/vnd.github+json' \
+    --max-time 60 "$@" "${GH}${path}") || { rm -f "$body" "$out"; echo "request failed" >&2; exit 1; }
+  if [ "$code" -ge 400 ]; then
+    head -c 400 "$out" >&2; rm -f "$body" "$out"
+    echo "GitHub API returned HTTP $code for $method $path" >&2; exit 1
+  fi
+  cat "$out"; rm -f "$body" "$out"
+}
+
+# 1. Resolve the default branch and its head commit.
+[ -n "$base" ] || base=$(api GET "" | jq -r .default_branch)
+head_sha=$(api GET "/branches/$base" | jq -r .commit.sha)
+
+# 2. Create the branch at that commit. A 422 means it already exists: reuse it.
+api POST "/git/refs" \
+  -H 'Content-Type: application/json' \
+  -d "{\"ref\":\"refs/heads/$branch\",\"sha\":\"$head_sha\"}" >/dev/null 2>&1 || \
+  echo "branch $branch already exists; reusing it" >&2
+
+# 3. Push each file as a blob and build the tree.
+#    Files: mkdocs.yml plus everything under docs/.
+[ -f mkdocs.yml ] || { echo "mkdocs.yml not found in $(pwd)" >&2; exit 2; }
+json_tree=$(mktemp)
+{
+  printf '['
+  first=1
+  for path in mkdocs.yml $(find docs -type f | LC_ALL=C sort); do
+    [ $first = 1 ] || printf ','
+    first=0
+    content=$(base64 -w0 "$path")
+    blob_sha=$(api POST "/git/blobs" -H 'Content-Type: application/json' \
+      -d "{\"content\":\"$content\",\"encoding\":\"base64\"}" | jq -r .sha)
+    jq -nc --arg p "$path" --arg s "$blob_sha" '{path:$p,mode:"100644",type:"blob",sha:$s}'
+  done
+  printf ']'
+} > "$json_tree"
+tree_sha=$(api POST "/git/trees" -H 'Content-Type: application/json' \
+  -d "{\"tree\":$(cat "$json_tree")}" | jq -r .sha)
+rm -f "$json_tree"
+
+# 4. Commit the tree onto the branch.
+json_title=$(jq -Rn --arg t "$title" '$t')
+commit_body=$(jq -nc --arg m "$title" --arg t "$tree_sha" --arg h "$head_sha" \
+  '{message:$m,tree:$t,parents:[$h]}')
+commit_sha=$(api POST "/git/commits" -H 'Content-Type: application/json' \
+  -d "$commit_body" | jq -r .sha)
+api PATCH "/git/refs/heads/$branch" -H 'Content-Type: application/json' \
+  -d "{\"sha\":\"$commit_sha\"}" >/dev/null
+
+# 5. Open the pull request.
+pr_body=$(jq -nc --arg t "$title" --arg h "$branch" --arg b "$base" \
+  '{title:$t,head:$h,base:$b,body:"Generated documentation. Review before merge."}')
+pr_url=$(api POST "/pulls" -H 'Content-Type: application/json' \
+  -d "$pr_body" | jq -r .html_url)
+echo "Pull request: $pr_url"
