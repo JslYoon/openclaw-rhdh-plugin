@@ -79,6 +79,29 @@ marketing copy.
 rhdh-publish --repo my-org/payments-api --branch docs/regen-manual --title "docs: regenerate maintainer manual"
 ```
 
+## After merge — how RHDH builds the site
+
+Know these behaviors when you report the status of a published manual or
+diagnose a failed build.
+
+The service's catalog entity carries the `backstage.io/techdocs-ref`
+annotation. It names the repository RHDH builds the docs from. With the
+`local` builder, RHDH runs MkDocs itself when the docs are needed.
+
+- **Build trigger.** The build runs on demand: when a reader opens the
+  entity's TechDocs tab, or when the sync endpoint is called:
+  `GET /api/techdocs/sync/{namespace}/{kind}/{name}` (a GET, not a POST).
+- **Slow storage race.** A successful build can still end with
+  "published files are taking longer to show up in storage". Re-run the
+  sync once; a second run reports the cached site.
+- **Site root 404.** A 404 for the entity's docs page, while section
+  pages render, means `docs/index.md` is missing (see step 3 above).
+- **Verify a build.** The built site is served at
+  `/api/techdocs/static/docs/{namespace}/{kind}/{name}/index.html`.
+  A 200 there means the site root is intact.
+- **Where the manual appears.** Catalog → the service's entity → TechDocs
+  tab. This is the page a reviewer sees after merging.
+
 ## Content rules
 
 - Write for engineers who maintain the service.
