@@ -13,16 +13,33 @@ through the sandbox network fence; `curl` and `git` are. Both reach GitHub.
 
 Never print the token. Never commit it. Never write it into a file you publish.
 
+## Work inside your sandbox workspace, one step at a time
+
+Two sandbox rules decide whether your commands run at all. Break either and the
+runtime rejects the command before it executes
+(`CreateProcess ... Rejected("rejected by user")`), with no human to approve it:
+
+- **Stay in your writable workspace.** Clone and write only under
+  `/sandbox/enterprise/work/<unique-dir>`. Do **not** use `/tmp` or `mktemp` —
+  those are outside the workspace, and any write there is rejected. Pick a fresh
+  directory name per run instead of deleting an old one.
+- **Never use `rm -rf`, `trash`, or other destructive commands**, and do **not**
+  chain the whole publish into one big script. The classifier rejects combined
+  scripts that carry destructive patterns. Run each git step as its own command.
+
 ## The publish workflow
 
 Always publish through a pull request. Never push to `main` or any protected
-or default branch.
+or default branch. Run each line as a separate command:
 
-    cd <repo>
-    git checkout -b docs/<short-topic>
-    git add <files>
-    git commit -m "<what changed>"
-    git push -u origin docs/<short-topic>
+    mkdir -p /sandbox/enterprise/work/pub-$(date +%s)
+    REPO=/sandbox/enterprise/work/pub-<stamp>/repo
+    git clone --depth 1 https://github.com/<owner>/<repo> "$REPO"
+    git -C "$REPO" checkout -b docs/<short-topic>
+    # write your files under "$REPO"/...
+    git -C "$REPO" add <files>
+    git -C "$REPO" commit -m "<what changed>"
+    git -C "$REPO" push -u origin docs/<short-topic>
     export GITHUB_TOKEN=$(cat /sandbox/enterprise/rhdh/gh-token)
     curl -sS -X POST \
       -H "Authorization: Bearer $GITHUB_TOKEN" \
