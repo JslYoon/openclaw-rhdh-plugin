@@ -5,6 +5,9 @@ description: Use Red Hat Developer Hub and Backstage - query the software catalo
 
 # Red Hat Developer Hub / Backstage
 
+Read `RHDH.md` beside this skill first: it explains what the portal is,
+the catalog model, and what you may and may not do.
+
 The `RHDH_BASE_URL` environment variable holds the portal base URL. The
 `RHDH_TOKEN` environment variable holds the portal backend token. The token
 authorizes exactly what the portal's RBAC policies allow for this identity.
