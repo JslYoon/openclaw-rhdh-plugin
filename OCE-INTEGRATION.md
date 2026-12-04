@@ -186,14 +186,26 @@ instead and apply the tenant RBAC immediately.
 
 ## Verification status
 
-Verified live on 2026-12-03 (OpenShift, OCE at upstream main + plugin
-branch): the generated package loads in the running controller
-(marketplace, digests, policy), the RHDH catalog answers with the static
-token, both connection templates register, the RHDH static source reaches
-`ready`, the OpenClaw-harness agent is created, and the `occ-plugin` driver
-serves capabilities.
+Verified live on 2026-12-04 (OpenShift, OCE at upstream main + plugin
+branch; record in `verification/fred-rhdh-20261204.md`): the generated
+package loads in the running controller, both connection templates
+register, the RHDH source reaches `ready`, the plugin is enabled with the
+pinned release SHA and the bound credential slot, the deployment passes
+credential-policy admission, `RHDH_TOKEN` is delivered into the harness's
+credentialed plugin service processes, and an agent catalog request
+reaches RHDH through the authorized route.
 
-Not yet verified end to end: the plugin enablement PATCH and a model turn
-that invokes `rhdh catalog` against a live RHDH. The verification cluster
-expired mid-flow; run these last two steps on the next cluster and record
-the result in `verification/`.
+Not yet verified: a completed model turn that returns catalog data. The
+remaining gap is the last mile inside the OpenClaw harness: a plain shell
+invocation of the CLI does not inherit the plugin service node's
+credentialed environment (RHDH answers 401). The invocation must run
+through the harness's managed-plugin execution path
+(`OPENCLAW_MANAGED_PLUGIN_JSON`). Three Installation requirements
+discovered during verification are folded into the steps above: the
+`occ-plugin` driver registration, ceiling entries for every destination
+and binary (the plugin's requests must fall within
+`sandboxNetworkPolicyCeiling`), and no overlapping sandbox default
+network rule (a fence rule on the same destination makes admission refuse
+to narrow it). On OpenShift, also pin the tenant namespace's SCC UID
+range to the sandbox UID (`oc annotate namespace <tenant>
+openshift.io/sa.scc.uid-range=10001/1`).
