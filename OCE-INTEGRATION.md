@@ -195,12 +195,25 @@ credential-policy admission, `RHDH_TOKEN` is delivered into the harness's
 credentialed plugin service processes, and an agent catalog request
 reaches RHDH through the authorized route.
 
+Root cause of the last mile (found 2026-12-04, after rebasing onto
+upstream #7770/#8147): a CLI plugin with a bound credential runs through
+a **`commands/` wrapper** in the plugin catalog. The OCE runtime image
+installs `deploy/runtime/managed-cli.cjs` as
+`/usr/local/lib/oce/plugin-catalog/<package>/commands/<executable>`; the
+native worker entrypoint puts `commands/` on the worker PATH and records
+the issued placeholder in the worker tool data; the wrapper resolves the
+placeholder and execs the real `bin/` executable with the credential
+environment set. **The OCE checkout's runtime Dockerfile must install
+this wrapper for the package** (one COPY line, mirroring Google
+Workspace) — without it the package falls back to the unbound `bin/`
+path and shell invocations never receive the credential. The fork branch
+`feat/rhdh-plugin` carries the line; regenerate this package and rebuild
+the runtime image together.
+
 Not yet verified: a completed model turn that returns catalog data. The
-remaining gap is the last mile inside the OpenClaw harness: a plain shell
-invocation of the CLI does not inherit the plugin service node's
-credentialed environment (RHDH answers 401). The invocation must run
-through the harness's managed-plugin execution path
-(`OPENCLAW_MANAGED_PLUGIN_JSON`). Three Installation requirements
+verification cluster expired immediately after the wrapper fix was
+committed; rebuild, redeploy, and run the catalog turn on the next
+cluster, then record it in `verification/`. Three Installation requirements
 discovered during verification are folded into the steps above: the
 `occ-plugin` driver registration, ceiling entries for every destination
 and binary (the plugin's requests must fall within

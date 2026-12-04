@@ -19,6 +19,15 @@ Two scripts are installed beside this skill:
 - `rhdh-catalog` reads the catalog. It is read-only.
 - `rhdh-publish` opens a pull request with generated documentation.
 
+Credential rules:
+
+- `RHDH_TOKEN` is provisioned for the `rhdh-catalog` command through the
+  managed plugin wrapper. Never assign or export `RHDH_TOKEN` yourself, and
+  never read or print its value. If the command reports a missing token,
+  state that the credential is unavailable instead of working around it.
+- Invoke the commands exactly as documented. Do not invent token file paths
+  or base URLs; `RHDH_BASE_URL` is provisioned with a default.
+
 ## Read the catalog
 
 Read one entity. Kind, namespace, and name are case-sensitive. Query first

@@ -37,6 +37,11 @@ cat > "$out/bin/rhdh" <<EOF
 set -euo pipefail
 dir="\$(cd "\$(dirname "\$0")" && pwd)"
 export RHDH_BASE_URL="\${RHDH_BASE_URL:-$rhdh_base_url}"
+if [ "\${1:-}" = catalog ] && [ -z "\${RHDH_TOKEN:-}" ]; then
+  printf 'rhdh: RHDH_TOKEN is not provisioned in this session.\n' >&2
+  printf 'The credential is delivered only to the managed plugin command context.\n' >&2
+  exit 2
+fi
 case "\${1:-}" in
   catalog) shift; exec "\$dir/rhdh-catalog" "\$@" ;;
   publish) shift; exec "\$dir/rhdh-publish" "\$@" ;;
